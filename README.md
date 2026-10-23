@@ -68,3 +68,56 @@ with np.load(OUTPUT_DIR / "ADNI_3class.npz", allow_pickle=False) as splits:
     mlp_train_idx = splits["fold_1_mlp_train_idx"]
     mlp_val_idx = splits["fold_1_mlp_val_idx"]
 ```
+
+## 传统模型参数搜索
+
+先在 project 目录运行 `python tune.py`：默认只计时 ADNI_90_120_fMRI 第1个外层折的
+SVM、随机森林，不会自动继续全部实验。确认计算安排后才运行 `python tune.py --all`。
+也可用 `--datasets PPMI --models svm --folds 1` 指定部分实验。
+旧的 train.py 和基线结果保留不变。
+
+搜索直接读取已保存的共用三折内层全局索引，SVM 每次在内层训练集拟合整个
+StandardScaler＋RBF SVC 流程。SVM 粗搜 C=[0.01,0.1,1,10,100]、
+gamma=['scale',0.001,0.01,0.1]；随机森林固定200棵树，粗搜
+max_depth=[None,5,10,20]、min_samples_leaf=[1,2,4]、max_features=['sqrt',0.3]。
+
+仅围绕粗搜平均 Macro-F1 最高配置细搜一轮（同分取固定顺序第一项）：
+SVM 的 C 除以/乘以3，数值 gamma 除以/乘以3；gamma 为 scale 则只细搜 C。
+随机森林有限深度减/加2，叶节点最少样本数减/加1。
+每次只改一个参数，跳过重复及无效值，最多新增4组。
+
+合并粗细候选后，one-standard-error 阈值为最高均值减去该配置的
+三折样本标准差（ddof=1）/√3。阈值内 SVM 优先较小 C，同 C 优先粗搜；
+随机森林优先有限且较小深度，再优先较大叶节点最少样本数；剩余按候选顺序。
+所选流程在全部外层训练集重新拟合，最后一次性评估外层测试集。
+搜索不使用外层测试指标作决定，不改变类别权重等其他参数。
+
+结果保存在新的 `results/search_时间戳/`，仅输出三个 CSV：
+`candidates.csv` 含参数、三折得分、均值、标准差、筛选阈值和选择标志；
+`metrics.csv` 含最终参数、内层得分、四项测试指标和耗时；
+`predictions.csv` 含测试样本编号、真实标签及预测标签。
+单数据集第1折运行结束后，估时按该数据集单折耗时乘25，各数据集维度和样本量不同，实际耗时可能明显偏离。
+
+## 训练与内层验证诊断
+
+在 project 目录运行 `python diagnose.py`，默认读取上述完整搜索结果
+`search_20261023_131838_525113`，覆盖五套数据、两种模型、五个外层折的内层三折。
+可用 `--datasets PPMI --folds 1` 先运行一部分；`--source` 指定其他完整搜索目录。
+
+每个外层折固定使用历史选定的参数，比较以下有限方案，不重新调参：
+base（原方案）、balanced（仅增加 class_weight='balanced'）、
+pca95（标准化后用 PCA 保留95%方差）；fMRI 另比较 stats（90个脑区的均值与
+标准差，共180维）。PCA 和 StandardScaler 均仅在内层训练部分拟合。
+单独的 PCA 方案不增加类别权重；stats 方案沿用相同分类参数。
+
+输出到新的 `results/diagnostic_时间戳/`：`metrics.csv` 保存每次拟合的训练/验证
+Accuracy、Macro-F1、各类召回率、真实/预测类别数量、参数和维度；
+`validation_predictions.csv` 保存内层验证预测；`summary.csv` 为每方案15次拟合的
+等权均值（五个外层折各三次），含训练验证差距和各类召回率。
+recall_0 等编号沿用各数据集 label_mapping，缺少的类别留空。
+
+这是对已有参数的探索性内层比较；参数此前已用这些内层数据选过，验证得分不属于
+新的独立性能估计。各折训练记录重叠，汇总标准差只描述波动，不代表15次独立实验。
+脚本不评估外层测试集、不自动替换最终模型，保留原结果。
+为避免小样本 PCA 的线程调度开销，运行时限制线性代数库为单线程；threadpoolctl
+已由 scikit-learn 依赖提供，无需安装额外框架。

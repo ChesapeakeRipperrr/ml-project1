@@ -5,6 +5,14 @@ import numpy as np
 from config import DATASETS, load_dataset
 
 
+def make_stat_features(X):
+    """每个 fMRI 样本独立计算90个脑区的均值、标准差，共180维。"""
+    if X.ndim != 3 or X.shape[1] != 90:
+        raise ValueError("统计特征要求输入为（记录数，90，时间点数）")
+    values = np.asarray(X, dtype=np.float64)
+    return np.concatenate([values.mean(axis=2), values.std(axis=2)], axis=1)
+
+
 def make_features(X, data_type):
     """表格返回原特征；fMRI 返回每条记录的4005维脑区相关特征。
 
