@@ -1,0 +1,2 @@
+﻿dataset,model,fold,seed,n_train,n_test,accuracy,macro_precision,macro_recall,macro_f1
+PPMI,svm,1,42,434,109,0.6880733944954128,0.3440366972477064,0.5,0.4076086956521739
