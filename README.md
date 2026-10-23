@@ -42,3 +42,29 @@ python train.py
 后者记录数据集、模型、折号、样本编号、真实标签和预测标签。
 宏平均包括该任务的全部类别，未预测到某类时对应精确率按0计算。
 标签编码沿用各数据目录的 label_mapping.json。不保存模型文件或绘图。
+
+## 准备内层划分（不训练）
+
+在 project 目录运行 `python prepare_inner_splits.py`。
+复用 config.py 读取的原数据与外层五折，不修改预处理结果。
+每个外层训练集生成固定种子42的三折内层划分，SVM、随机森林共用；
+另为 MLP 生成固定约20%的验证集。OCD 始终按重复组隔离。
+重复运行复用已保存索引；已有索引与当前外层划分不一致时检查报错。
+此步骤不改动 train.py，原训练脚本仍运行固定参数基线。
+
+输出到 `inner_splits/<原预处理run目录名>/`：每套数据一个 NPZ，
+以及 `class_counts.csv`（每部分样本数、占外层训练集比例、各类数量；
+class_0 到 class_3 对应原 label_mapping，任务不存在的类别列记为0）。
+全部索引均指向完整 X 的行号，不是外层训练集内部的局部行号。
+
+例如读取 ADNI 第1个外层折、第1个内层折：
+```python
+import numpy as np
+from prepare_inner_splits import OUTPUT_DIR
+
+with np.load(OUTPUT_DIR / "ADNI_3class.npz", allow_pickle=False) as splits:
+    train_idx = splits["fold_1_cv_1_train_idx"]  # SVM、随机森林共用
+    val_idx = splits["fold_1_cv_1_val_idx"]
+    mlp_train_idx = splits["fold_1_mlp_train_idx"]
+    mlp_val_idx = splits["fold_1_mlp_val_idx"]
+```
