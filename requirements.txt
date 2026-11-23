@@ -3,6 +3,7 @@ numpy==2.3.5
 scipy==1.16.3
 scikit-learn==1.7.2
 matplotlib==3.10.6
+torch>=2.6
 
 # Optional: uncomment if running Jupyter notebooks.
 # jupyterlab==4.4.7
