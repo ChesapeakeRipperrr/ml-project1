@@ -76,8 +76,34 @@ def set_seed():
         torch.cuda.manual_seed_all(settings.SEED)
 
 
+def encode_labels(labels, classes):
+    """复用固定 classes 的列顺序，不对各分区单独编号。"""
+    if not np.isin(labels, classes).all():
+        raise ValueError("标签不在数据集定义的 classes 中")
+    return np.searchsorted(classes, labels)
+
+
+def label_mapping(classes):
+    """JSON 键使用字符串；值即分类头输出列索引。"""
+    return {str(int(label)): index for index, label in enumerate(classes)}
+
+
+def make_loss(train_labels, classes, mode):
+    """仅接收当前训练部分标签；计数、权重均按 classes 顺序。"""
+    counts = np.bincount(encode_labels(train_labels, classes), minlength=len(classes))
+    if (counts == 0).any():
+        raise ValueError(f"训练部分缺少类别：{classes[counts == 0].tolist()}")
+    weights = len(train_labels) / (len(classes) * counts) if mode == "balanced" else None
+    criterion = nn.CrossEntropyLoss(
+        weight=None if weights is None else torch.tensor(weights, dtype=torch.float32),
+    )
+    record = dict(class_weight=mode, classes=classes.tolist(), label_to_index=label_mapping(classes),
+                  counts=counts.tolist(), weights=None if weights is None else weights.tolist())
+    return criterion, record
+
+
 def make_loader(part, classes, batch_size, shuffle=False):
-    labels = np.searchsorted(classes, part.y)
+    labels = encode_labels(part.y, classes)
     dataset = TensorDataset(torch.from_numpy(part.X), torch.from_numpy(labels).long())
     return DataLoader(dataset, batch_size=batch_size, shuffle=shuffle)
 
@@ -93,19 +119,23 @@ def make_model(input_dim, classes, args, device):
     return model, optimizer
 
 
-def train_epoch(model, optimizer, loader, device):
+def train_epoch(model, optimizer, loader, device, criterion):
     model.train()
-    total = 0.0
+    total, denominator = 0.0, 0.0
     for x, y in loader:
         x, y = x.to(device), y.to(device)
         optimizer.zero_grad(set_to_none=True)
-        loss = nn.functional.cross_entropy(model(x), y)
+        logits = model(x)
+        criterion.to(device=logits.device, dtype=logits.dtype)
+        loss = criterion(logits, y)
         if not torch.isfinite(loss):
             raise ValueError("训练损失出现非有限值")
         loss.backward()
         optimizer.step()
-        total += loss.item() * len(y)
-    return total / len(loader.dataset)
+        normalizer = len(y) if criterion.weight is None else criterion.weight[y].sum().item()
+        total += loss.item() * normalizer
+        denominator += normalizer
+    return total / denominator
 
 
 @torch.no_grad()
@@ -133,9 +163,12 @@ def run_fold(data, indices, args, device, folder, expected):
     train_loader = make_loader(parts["train"], classes, args.batch_size, shuffle=True)
     val_loader = make_loader(parts["val"], classes, args.batch_size)
     model, optimizer = make_model(parts["train"].X.shape[1], classes, args, device)
+    criterion, inner_loss = make_loss(parts["train"].y, classes, args.class_weight)
+    loss_records = dict(inner_selection=inner_loss)
+    save_json(folder / "config.json", dict(expected, loss=loss_records))
     best_auc, best_epoch, stale = -float("inf"), 0, 0
     for epoch in range(1, args.max_epochs + 1):
-        loss = train_epoch(model, optimizer, train_loader, device)
+        loss = train_epoch(model, optimizer, train_loader, device, criterion)
         validation, _, _ = evaluate(model, val_loader, classes, device)
         history.append(dict(stage="inner_selection", epoch=epoch, train_loss=loss, val_auc=validation["auc"]))
         save_csv(folder / "history.csv", history)
@@ -153,8 +186,12 @@ def run_fold(data, indices, args, device, folder, expected):
     preprocessor, parts = prepare_fold(data, indices, "outer", args.pca_components)
     train_loader = make_loader(parts["train"], classes, args.batch_size, shuffle=True)
     model, optimizer = make_model(parts["train"].X.shape[1], classes, args, device)
+    criterion, outer_loss = make_loss(parts["train"].y, classes, args.class_weight)
+    loss_records["outer_refit"] = outer_loss
+    save_json(folder / "config.json", dict(expected, loss=loss_records, selected_epochs=best_epoch,
+                                           best_val_auc=best_auc))
     for epoch in range(1, best_epoch + 1):
-        loss = train_epoch(model, optimizer, train_loader, device)
+        loss = train_epoch(model, optimizer, train_loader, device, criterion)
         history.append(dict(stage="outer_refit", epoch=epoch, train_loss=loss, val_auc=""))
         save_csv(folder / "history.csv", history)
         print(f"{common['dataset']} fold={common['fold']} outer epoch={epoch}/{best_epoch} loss={loss:.5f}", flush=True)
@@ -163,17 +200,18 @@ def run_fold(data, indices, args, device, folder, expected):
         model, make_loader(parts["test"], classes, args.batch_size), classes, device,
     )
     row = dict(**common, **metrics, selected_epochs=best_epoch, best_val_auc=best_auc,
-               seed=settings.SEED, device=str(device), model_id=settings.MODEL_ID,
+               seed=settings.SEED, device=str(device), model_id=settings.MODEL_ID, class_weight=args.class_weight,
                smoke=args.smoke, n_train=len(indices["outer_train"]), n_test=len(indices["outer_test"]))
     predictions = prediction_rows(common, data, indices["outer_test"], predicted, scores, classes, "probability")
     save_csv(folder / "metrics.csv", [row])
     save_csv(folder / "predictions.csv", predictions)
-    save_json(folder / "config.json", dict(expected, selected_epochs=best_epoch, best_val_auc=best_auc))
+    save_json(folder / "config.json", dict(expected, loss=loss_records,
+                                           selected_epochs=best_epoch, best_val_auc=best_auc))
     # checkpoint 包含最终模型全部权重；预处理器和类别顺序与之配套。
     torch.save(dict(state_dict={k: v.cpu() for k, v in model.state_dict().items()},
                     input_dim=model.input_dim, num_classes=len(classes), classes=classes.tolist(),
                     prompt_length=args.prompt_length, bert_config=model.bert.config.to_dict(),
-                    selected_epochs=best_epoch, run_config=expected), folder / "checkpoint.pt")
+                    selected_epochs=best_epoch, run_config=expected, loss=loss_records), folder / "checkpoint.pt")
     with (folder / "preprocessor.pkl").open("wb") as stream:
         pickle.dump(preprocessor, stream)
     files = ("config.json", "history.csv", "metrics.csv", "predictions.csv", "checkpoint.pt", "preprocessor.pkl")
@@ -218,7 +256,7 @@ def run(args):
         model_id=settings.MODEL_ID, model_dir=str(model_dir), smoke=args.smoke,
         prompt_length=args.prompt_length, max_epochs=args.max_epochs, patience=args.patience,
         batch_size=args.batch_size, learning_rate=args.learning_rate, weight_decay=args.weight_decay,
-        pca_components=args.pca_components, num_threads=args.num_threads,
+        pca_components=args.pca_components, num_threads=args.num_threads, class_weight=args.class_weight,
         torch_version=str(torch.__version__), numpy_version=np.__version__,
         model_files={name: file_hash(model_dir / name) for name in ("config.json", "model.safetensors")},
     )
@@ -240,7 +278,8 @@ def run(args):
             # 直接记录已有索引供恢复匹配，不扫描数据内容或重新验证划分。
             expected = dict(run=config, dataset=name, fold=fold,
                             split_indices={key: value.tolist() for key, value in indices.items()},
-                            feature_shape=list(data["X"].shape), classes=data["classes"].tolist())
+                            feature_shape=list(data["X"].shape), classes=data["classes"].tolist(),
+                            label_to_index=label_mapping(data["classes"]))
             folder = output / name / f"fold_{fold}"
             folder.mkdir(parents=True, exist_ok=True)
             row = completed_fold(folder, expected)
@@ -278,6 +317,7 @@ def parse_args(argv=None):
     parser.add_argument("--batch-size", type=int, default=settings.BATCH_SIZE)
     parser.add_argument("--learning-rate", type=float, default=settings.LEARNING_RATE)
     parser.add_argument("--weight-decay", type=float, default=settings.WEIGHT_DECAY)
+    parser.add_argument("--class-weight", choices=("none", "balanced"), default="none")
     parser.add_argument("--pca-components", type=int, default=settings.PCA_MAX_COMPONENTS)
     parser.add_argument("--num-threads", type=int, default=1, help="CPU线程数，小模型默认1")
     parser.add_argument("--resume", type=Path)
