@@ -11,7 +11,7 @@ from sklearn.feature_selection import SelectKBest, f_classif
 from sklearn.pipeline import Pipeline
 
 from config import DATASETS, PROJECT_DIR, RUN_DIR, load_dataset
-from evaluation import classification_metrics, model_scores, prediction_rows, summarize_metrics
+from evaluation import METRICS, classification_metrics, model_scores, prediction_rows, summarize_metrics
 from features import make_features, make_stat_features
 from models import build_model
 from prepare_inner_splits import OUTPUT_DIR as INNER_DIR, SEED, check_indices
@@ -26,20 +26,15 @@ def coarse_candidates(model_name, dataset_name=None):
         if dataset_name == "FTD_90_200_fMRI":
             c_values = [0.001] + c_values
             gamma_values = ["scale", 0.0001, 0.001, 0.01, 0.1]
-        base = []
-        for c, gamma in product(c_values, gamma_values):
-            base.append({"C": c, "gamma": gamma})
+        base = [{"C": c, "gamma": gamma} for c, gamma in product(c_values, gamma_values)]
     else:
         depths, leaves = [None, 5, 10, 20], [1, 2, 4]
         if dataset_name == "FTD_90_200_fMRI":
             depths, leaves = [3, 5, 10, 20], [2, 4, 8]
-        base = []
-        for depth, leaf, feature_count in product(depths, leaves, ["sqrt", 0.3]):
-            base.append({
-                "max_depth": depth,
-                "min_samples_leaf": leaf,
-                "max_features": feature_count,
-            })
+        base = [
+            {"max_depth": depth, "min_samples_leaf": leaf, "max_features": feature_count}
+            for depth, leaf, feature_count in product(depths, leaves, ["sqrt", 0.3])
+        ]
     # 未传数据集名称时保留原始接口，供历史结果核对使用。
     if dataset_name is None:
         return base
@@ -52,39 +47,29 @@ def coarse_candidates(model_name, dataset_name=None):
             weights = [None, "balanced"]
     if dataset_name == "OCD_90_200_fMRI" and model_name == "svm":
         feature_sets = ["base", "stats"]
-    candidates = []
-    for params in base:
-        for weight, feature_set, select_k in product(weights, feature_sets, select_sizes):
-            candidates.append({
-                **params,
-                "class_weight": weight,
-                "feature_set": feature_set,
-                "select_k": select_k,
-            })
-    return candidates
+    return [
+        {**params, "class_weight": weight, "feature_set": feature_set, "select_k": select_k}
+        for params in base
+        for weight, feature_set, select_k in product(weights, feature_sets, select_sizes)
+    ]
 
 
 def fine_candidates(model_name, best, coarse):
     """只围绕粗搜最高均值配置细搜一轮，每次只改变一个参数。"""
     changes = []
     if model_name == "svm":
-        for value in [best["C"] / 3, best["C"] * 3]:
-            changes.append(("C", value))
+        changes = [("C", best["C"] / 3), ("C", best["C"] * 3)]
         if best["gamma"] != "scale":
-            for value in [best["gamma"] / 3, best["gamma"] * 3]:
-                changes.append(("gamma", value))
+            changes.extend(("gamma", value) for value in [best["gamma"] / 3, best["gamma"] * 3])
     else:
         if best["max_depth"] is not None:
-            for delta in [-2, 2]:
-                changes.append(("max_depth", best["max_depth"] + delta))
-        for delta in [-1, 1]:
-            changes.append(("min_samples_leaf", best["min_samples_leaf"] + delta))
+            changes.extend(("max_depth", best["max_depth"] + delta) for delta in [-2, 2])
+        changes.extend(("min_samples_leaf", best["min_samples_leaf"] + delta) for delta in [-1, 1])
     candidates = []
     for parameter, value in changes:
         if value <= 0:
             continue
-        candidate = dict(best)
-        candidate[parameter] = value
+        candidate = {**best, parameter: value}
         if candidate not in coarse and candidate not in candidates:
             candidates.append(candidate)
     return candidates
@@ -96,21 +81,13 @@ def model_with_params(model_name, params):
     classifier_params.pop("feature_set", None)
     k = classifier_params.pop("select_k", "all")
     model = build_model(model_name, seed=SEED)
-    if model_name == "svm":
-        model.set_params(**{f"svc__{key}": value for key, value in classifier_params.items()})
-        if k != "all":
-            # 先在训练折内筛选特征，再在同一折拟合标准化与 SVM。
-            steps = [("select", SelectKBest(f_classif, k=k))]
-            steps.extend(model.steps)
-            model = Pipeline(steps)
-    else:
-        model.set_params(**classifier_params)
-        if k != "all":
-            model = Pipeline([
-                ("select", SelectKBest(f_classif, k=k)),
-                ("forest", model),
-            ])
-    return model
+    prefix = "svc__" if model_name == "svm" else ""
+    model.set_params(**{prefix + key: value for key, value in classifier_params.items()})
+    if k == "all":
+        return model
+    # 筛选始终放在训练折内拟合的流程最前面。
+    steps = model.steps if model_name == "svm" else [("forest", model)]
+    return Pipeline([("select", SelectKBest(f_classif, k=k)), *steps])
 
 
 def candidate_features(features, params):
@@ -170,9 +147,7 @@ def save_summary(metric_rows, output):
     print("\n外层指标汇总：已完成折等权平均，范围0～1；不足5折时不代表五折结果。")
     print("数据集 | 模型 | AUC | F1 | Accuracy | Precision | Recall | 折数")
     for row in summary:
-        values = []
-        for metric in ["auc", "f1", "accuracy", "precision", "recall"]:
-            values.append(f"{row[metric + '_mean']:.4f}")
+        values = [f"{row[metric + '_mean']:.4f}" for metric in METRICS]
         print(" | ".join([row["dataset"], row["model"], *values, str(row["n_folds"])]))
     print(f"汇总表保存至：{output / 'summary.csv'}", flush=True)
     return summary
@@ -195,10 +170,8 @@ def run_search(dataset_names, model_names, fold_numbers):
         labels = sorted(data["label_mapping"].values())
         for fold in fold_numbers:
             outer = data["folds"][fold - 1]
-            cv = []
-            for inner_fold in range(1, 4):
-                prefix = f"fold_{fold}_cv_{inner_fold}"
-                cv.append((inner[f"{prefix}_train_idx"], inner[f"{prefix}_val_idx"]))
+            cv = [(inner[f"fold_{fold}_cv_{i}_train_idx"], inner[f"fold_{fold}_cv_{i}_val_idx"])
+                  for i in range(1, 4)]
             for model_name in model_names:
                 start = perf_counter()
                 print(f"开始 {name} | {model_name} | 外层第{fold}折", flush=True)
@@ -220,10 +193,8 @@ def run_search(dataset_names, model_names, fold_numbers):
                 evaluated = classification_metrics(
                     y[test_idx], predicted, scores, labels, score_type,
                 )
-                if isinstance(model, Pipeline):
-                    n_model_features = model.steps[-1][1].n_features_in_
-                else:
-                    n_model_features = model.n_features_in_
+                estimator = model.steps[-1][1] if isinstance(model, Pipeline) else model
+                n_model_features = estimator.n_features_in_
                 elapsed = perf_counter() - start
                 common = {"dataset": name, "model": model_name, "fold": fold,
                           "search_plan": "dataset_specific_v1", "selection_metric": "auc"}
@@ -257,7 +228,7 @@ def run_search(dataset_names, model_names, fold_numbers):
                 save_csv(output / "predictions.csv", predictions)
                 print(f"完成：{elapsed:.1f}秒，选定{params}，"
                       + " | ".join(f"{key}={evaluated[key]:.4f}"
-                                   for key in ["auc", "f1", "accuracy", "precision", "recall"]),
+                                   for key in METRICS),
                       flush=True)
     save_summary(metric_rows, output)
     print(f"本次总耗时：{perf_counter() - total_start:.1f}秒；结果：{output}", flush=True)

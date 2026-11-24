@@ -1,5 +1,30 @@
 # Project 1：五数据集分类实验
 
+## uv 环境与交接（Project 1 / Project 2 共用）
+
+安装 uv 后，在解压后的本目录执行：
+
+```powershell
+uv sync --locked
+uv run python -X utf8 config.py
+```
+
+第一条命令按 `uv.lock` 安装依赖并创建本地 `.venv`；第二条仅读取五套数据并打印形状与类别数量，不训练。
+Python 版本由 `.python-version` 指定为 3.12.12，uv 可在缺少该版本时自动下载。
+首次同步需要联网下载尚未缓存的 Python 和依赖。
+后续脚本统一使用 `uv run python 脚本名.py`，无需手动激活虚拟环境。
+Project 2 的模型下载与本地冻结加载入口已添加，训练入口尚未实现。
+目录结构与运行说明见 [project2/README.md](project2/README.md)。
+首次下载模型使用 `uv run python -m project2.download_model`。
+
+交接时必须包含 `pyproject.toml`、`uv.lock`、`.python-version`、根目录 Python 源码，
+以及 `preprocessing/run_20261018_155058_857116/` 和匹配的 `inner_splits/` 数据。
+不要打包 `.venv` 或 uv 缓存。BERT 预训练权重不属于 Python 依赖，需另行下载；
+若需要接收者免下载模型，应同时附带本地模型目录。
+
+新增依赖使用 `uv add 包名`，并一起交接更新后的 `pyproject.toml` 与 `uv.lock`。
+`requirements.txt` 仅保留为 Project 1 的历史依赖记录，不再作为安装入口；统一使用 uv 配置。
+
 ## 已完成与交接
 
 五套数据的 SVM、随机森林和 MLP 均已完成五折外层评估。报告使用以下完整结果：
@@ -27,7 +52,7 @@
 | PPMI | 随机森林 | 0.571 ± 0.044 | 0.782 ± 0.026 | 0.661 ± 0.025 | 0.702 ± 0.016 | 0.885 ± 0.077 |
 | PPMI | MLP | 0.547 ± 0.041 | 0.719 ± 0.114 | 0.613 ± 0.084 | 0.701 ± 0.028 | 0.766 ± 0.208 |
 
-交接包包含本目录的 `.py` 代码、`README.md`、`requirements.txt`，以及
+交接包包含本目录的 `.py` 代码、`README.md`、`pyproject.toml`、`uv.lock`、`.python-version`，以及
 `preprocessing/run_20261018_155058_857116/`、
 `inner_splits/run_20261018_155058_857116/` 和上述两个结果目录。
 MLP 的 ADNI-fMRI 第 1 折记录已包含在完整结果目录中。
@@ -36,20 +61,20 @@ MLP 的 ADNI-fMRI 第 1 折记录已包含在完整结果目录中。
 
 ## 复现顺序
 
-在 `project` 目录使用 Python 3.11/3.12。若已有符合 `requirements.txt` 的环境，可跳过安装。
+在 `project` 目录使用上述 uv 环境。
 现有完整结果可直接写报告；需要重新运行时执行：
 
 ```powershell
-python -m pip install -r requirements.txt
-python -X utf8 prepare_inner_splits.py
-python -X utf8 tune.py --all
-python -X utf8 mlp.py
+uv sync --locked
+uv run python -X utf8 prepare_inner_splits.py
+uv run python -X utf8 tune.py --all
+uv run python -X utf8 mlp.py
 ```
 
 `prepare_inner_splits.py` 检查并复用已有索引；
 `tune.py --all` 运行五套数据、两种传统模型、全部五折；
 `mlp.py` 运行五套数据五折，兼容的已完成折会复用。
-只运行 `python tune.py` 默认仅是 ADNI-fMRI 第 1 折。
+只运行 `uv run python tune.py` 默认仅是 ADNI-fMRI 第 1 折。
 `train.py` 是可选的固定参数基线，不是调参前置步骤。
 脚本每次写入新的 `results/` 目录，不覆盖旧结果。传统模型全量搜索本机耗时约 43.5 分钟。
 

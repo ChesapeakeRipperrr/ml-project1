@@ -1,0 +1,5 @@
+﻿dataset,model,fold,selection_metric,stage,epoch,train_loss,val_auc
+ADNI_3class,bert_soft_prompt,1,auc,inner_selection,1,1.1005793362855911,0.5937236746550473
+ADNI_3class,bert_soft_prompt,1,auc,inner_selection,2,0.978140763938427,0.6590831517792302
+ADNI_3class,bert_soft_prompt,1,auc,outer_refit,1,1.1031126044921993,
+ADNI_3class,bert_soft_prompt,1,auc,outer_refit,2,0.9964242551637732,

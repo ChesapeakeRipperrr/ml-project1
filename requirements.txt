@@ -1,10 +1,9 @@
-# Python 3.11 or 3.12 recommended; versions match the existing preprocessing environment.
+# Historical Project 1 dependency record only; not an installation entry point.
+# Use uv sync --locked at the project root. Manage dependencies with uv add.
 numpy==2.3.5
 scipy==1.16.3
 scikit-learn==1.7.2
 matplotlib==3.10.6
 torch>=2.6
 
-# Optional: uncomment if running Jupyter notebooks.
-# jupyterlab==4.4.7
-# ipykernel==6.31.0
+# For notebooks, use: uv add --dev jupyterlab ipykernel

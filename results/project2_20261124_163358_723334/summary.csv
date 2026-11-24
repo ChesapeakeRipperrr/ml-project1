@@ -1,0 +1,2 @@
+﻿dataset,model,n_folds,aggregation,std_ddof,selection_metric,class_order,metric_average,auc_average,positive_label,score_type,auc_mean,auc_std,f1_mean,f1_std,accuracy_mean,accuracy_std,precision_mean,precision_std,recall_mean,recall_std
+PPMI,bert_soft_prompt,5,unweighted_outer_fold_mean,1,auc,"[0, 1]",binary,binary,1,probability,0.5353709752533281,0.07678883193187683,0.7734944758247682,0.05840965368193961,0.6482500849473326,0.06339608110387404,0.6888798000646055,0.016678896462570945,0.8876036036036037,0.12147073723687418
