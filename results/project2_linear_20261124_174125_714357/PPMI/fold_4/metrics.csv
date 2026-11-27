@@ -1,0 +1,2 @@
+﻿dataset,model,fold,selection_metric,auc,f1,accuracy,precision,recall,class_order,metric_average,auc_average,positive_label,score_type,selected_epochs,best_val_auc,seed,device,model_id,class_weight,smoke,n_train,n_test
+PPMI,linear,4,auc,0.5393481717011128,0.7590361445783133,0.6296296296296297,0.6847826086956522,0.8513513513513513,"[0, 1]",binary,binary,1,probability,28,0.4919753086419753,42,cpu,linear,none,False,435,108

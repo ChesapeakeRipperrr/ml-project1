@@ -1,0 +1,2 @@
+﻿dataset,model,fold,selection_metric,auc,f1,accuracy,precision,recall,class_order,metric_average,auc_average,positive_label,score_type,selected_epochs,best_val_auc,test_loss,pca,top_k,hidden_dim,seed,device,class_weight,smoke,n_train,n_test
+OCD_90_200_fMRI,gcn_no_pca,1,auc,0.21666666666666667,0.5833333333333334,0.4117647058823529,0.5833333333333334,0.5833333333333334,"[0, 1]",binary,binary,1,probability,3,0.35,0.6973619741552016,False,10,32,42,cpu,none,False,65,17

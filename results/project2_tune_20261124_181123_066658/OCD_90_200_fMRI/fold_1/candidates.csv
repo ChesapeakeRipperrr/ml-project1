@@ -1,0 +1,7 @@
+﻿pca_components,learning_rate,candidate_id,best_val_auc,selected_epochs,selected
+16,0.0003,1,0.9,11,True
+16,0.001,2,0.8,5,False
+32,0.0003,3,0.6,1,False
+32,0.001,4,0.44999999999999996,1,False
+64,0.0003,5,0.55,1,False
+64,0.001,6,0.55,1,False

@@ -1,0 +1,2 @@
+﻿dataset,model,fold,selection_metric,auc,f1,accuracy,precision,recall,class_order,metric_average,auc_average,positive_label,score_type,selected_epochs,best_val_auc,seed,device,model_id,class_weight,smoke,n_train,n_test
+ADNI_3class,linear,5,auc,0.7369444444444445,0.531055900621118,0.525,0.5231643356643357,0.5499999999999999,"[0, 1, 2]",macro,macro_ovr,,probability,72,0.7314451706608569,42,cpu,linear,none,False,162,40

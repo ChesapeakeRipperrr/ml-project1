@@ -1,0 +1,2 @@
+﻿candidate_id,learning_rate,top_k,hidden_dim,dropout,best_val_auc,selected_epochs,selected
+1,0.001,10,32,0.3,0.6666666666666667,29,True

@@ -1,0 +1,2 @@
+﻿dataset,model,fold,selection_metric,auc,f1,accuracy,precision,recall,class_order,metric_average,auc_average,positive_label,score_type,selected_epochs,best_val_auc,seed,device,model_id,class_weight,smoke,n_train,n_test
+OCD_90_200_fMRI,bert_soft_prompt,1,auc,0.9500000000000001,0.8275862068965517,0.7058823529411765,0.7058823529411765,1.0,"[0, 1]",binary,binary,1,probability,1,0.44999999999999996,42,cpu,google/bert_uncased_L-2_H-128_A-2,none,False,65,17

@@ -1,0 +1,2 @@
+﻿dataset,model,fold,selection_metric,auc,f1,accuracy,precision,recall,class_order,metric_average,auc_average,positive_label,score_type,selected_epochs,best_val_auc,pca_components,learning_rate,effective_pca_components,seed,device,model_id,class_weight,smoke,n_train,n_test
+ADNI_3class,bert_soft_prompt,5,auc,0.6813888888888888,0.2865947611710324,0.525,0.5042735042735043,0.3666666666666667,"[0, 1, 2]",macro,macro_ovr,,probability,8,0.7531154684095861,32,0.0003,32,42,cpu,google/bert_uncased_L-2_H-128_A-2,none,False,162,40

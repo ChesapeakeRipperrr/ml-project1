@@ -1,6 +1,0 @@
-﻿dataset,model,fold,selection_metric,auc,f1,accuracy,precision,recall,class_order,metric_average,auc_average,positive_label,score_type,selected_epochs,best_val_auc,seed,device,model_id,smoke,n_train,n_test
-PPMI,bert_soft_prompt,1,auc,0.531764705882353,0.7954545454545454,0.6697247706422018,0.693069306930693,0.9333333333333333,"[0, 1]",binary,binary,1,probability,6,0.5561728395061729,42,cpu,google/bert_uncased_L-2_H-128_A-2,False,434,109
-PPMI,bert_soft_prompt,2,auc,0.6780392156862746,0.7450980392156863,0.6422018348623854,0.7307692307692307,0.76,"[0, 1]",binary,binary,1,probability,5,0.6351851851851852,42,cpu,google/bert_uncased_L-2_H-128_A-2,False,434,109
-PPMI,bert_soft_prompt,3,auc,0.49137254901960786,0.8152173913043478,0.6880733944954128,0.6880733944954128,1.0,"[0, 1]",binary,binary,1,probability,1,0.5765432098765433,42,cpu,google/bert_uncased_L-2_H-128_A-2,False,434,109
-PPMI,bert_soft_prompt,4,auc,0.5067567567567568,0.7152317880794702,0.6018518518518519,0.7012987012987013,0.7297297297297297,"[0, 1]",binary,binary,1,probability,3,0.47283950617283954,42,cpu,google/bert_uncased_L-2_H-128_A-2,False,435,108
-PPMI,bert_soft_prompt,5,auc,0.5652525252525252,0.797752808988764,0.6666666666666666,0.6893203883495146,0.9466666666666667,"[0, 1]",binary,binary,1,probability,1,0.5611111111111112,42,cpu,google/bert_uncased_L-2_H-128_A-2,False,435,108

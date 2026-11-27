@@ -1,0 +1,2 @@
+﻿dataset,model,fold,selection_metric,auc,f1,accuracy,precision,recall,class_order,metric_average,auc_average,positive_label,score_type,selected_epochs,best_val_auc,pca_components,learning_rate,effective_pca_components,seed,device,model_id,class_weight,smoke,n_train,n_test
+ADNI_90_120_fMRI,bert_soft_prompt,5,auc,0.5522934082201323,0.23263888888888887,0.24390243902439024,0.24340659340659337,0.24873737373737373,"[0, 1, 2, 3]",macro,macro_ovr,,probability,5,0.5123000610500611,16,0.001,16,42,cpu,google/bert_uncased_L-2_H-128_A-2,none,False,165,41

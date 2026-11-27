@@ -3,4 +3,7 @@ __pycache__/
 .ipynb_checkpoints/
 dataset/
 #preprocessing/
-results/
+results/**
+!results/**/
+!results/**/*.csv
+!results/**/config.json

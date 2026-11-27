@@ -1,0 +1,32 @@
+{
+  "model": "gcn_no_pca",
+  "pca": false,
+  "graph_protocol": "signed_correlation_features_positive_topk_union_selfloop_symmetric_norm_v1",
+  "datasets": [
+    "ADNI_90_120_fMRI",
+    "FTD_90_200_fMRI",
+    "OCD_90_200_fMRI"
+  ],
+  "folds": [
+    1,
+    2,
+    3,
+    4,
+    5
+  ],
+  "device": "cpu",
+  "seed": 42,
+  "top_k": 10,
+  "hidden_dim": 32,
+  "dropout": 0.3,
+  "max_epochs": 100,
+  "patience": 15,
+  "batch_size": 16,
+  "learning_rate": 0.001,
+  "weight_decay": 0.0001,
+  "class_weight": "none",
+  "num_threads": 1,
+  "smoke": false,
+  "torch_version": "2.15.0+cpu",
+  "numpy_version": "2.3.5"
+}

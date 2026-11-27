@@ -77,3 +77,44 @@ class NumericPromptClassifier(nn.Module):
         output = self.bert(inputs_embeds=tokens, attention_mask=attention_mask)
         pooled = output.last_hidden_state[:, self.prompt_length:, :].mean(dim=1)
         return self.classifier(pooled)
+
+
+class RegionPromptClassifier(nn.Module):
+    def __init__(self, num_classes, prompt_length=PROMPT_LENGTH, model_dir=MODEL_DIR, *, bert=None):
+        super().__init__()
+        if num_classes < 2 or prompt_length < 0:
+            raise ValueError("类别数须>=2，Prompt 长度须>=0")
+        self.bert = load_frozen_bert(model_dir) if bert is None else bert
+        self.bert.requires_grad_(False)
+        self.bert.eval()
+        if 90 + prompt_length > self.bert.config.max_position_embeddings:
+            raise ValueError("脑区 token 与 Prompt 总数超过 BERT 位置长度上限")
+        self.prompt_length = prompt_length
+        hidden_size = self.bert.config.hidden_size
+        self.encoder = nn.Linear(90, hidden_size)
+        self.prompt = nn.Parameter(torch.empty(prompt_length, hidden_size))
+        nn.init.normal_(self.prompt, mean=0, std=0.02)
+        self.classifier = nn.Linear(hidden_size, num_classes)
+
+    def train(self, mode=True):
+        super().train(mode)
+        self.bert.eval()
+        return self
+
+    def forward(self, x):
+        if x.ndim != 3 or x.shape[1:] != (90, 90):
+            raise ValueError("脑区输入须为 [batch,90,90]")
+        tokens = torch.cat((self.prompt.unsqueeze(0).expand(len(x), -1, -1), self.encoder(x)), dim=1)
+        attention_mask = torch.ones(tokens.shape[:2], dtype=torch.long, device=x.device)
+        output = self.bert(inputs_embeds=tokens, attention_mask=attention_mask)
+        return self.classifier(output.last_hidden_state[:, self.prompt_length:].mean(dim=1))
+
+
+
+def build_model(input_shape, num_classes, prompt_length=PROMPT_LENGTH, model_dir=MODEL_DIR, *, bert=None):
+    """一维特征逐维编码；90x90 相关矩阵使用共享脑区编码。"""
+    if len(input_shape) == 1:
+        return NumericPromptClassifier(input_shape[0], num_classes, prompt_length, model_dir, bert=bert)
+    if tuple(input_shape) == (90, 90):
+        return RegionPromptClassifier(num_classes, prompt_length, model_dir, bert=bert)
+    raise ValueError(f"不支持的 BERT 输入形状：{input_shape}")
